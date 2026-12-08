@@ -349,3 +349,10 @@ textarea,
 [contenteditable='true'] {
   caret-color: auto;
 }
+
+/* Mapa de la página de contacto: más alto en celulares para que se pueda usar. */
+@media (max-width: 767.98px) {
+  .mapa-clinica {
+    --bs-aspect-ratio: 80%;
+  }
+}

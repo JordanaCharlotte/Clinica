@@ -62,6 +62,15 @@ export default function Dashboard() {
               detalle="Sin canceladas ni inasistencias" enlace={{ to: '/admin/reportes', texto: 'Ver reportes' }} />
           </div>
 
+          {resumen.mensajes_sin_leer > 0 && (
+            <Alerta tipo="info">
+              Tienes {resumen.mensajes_sin_leer} mensajes de contacto sin leer.{' '}
+              <Link to="/admin/mensajes" className="alert-link">
+                Revisar mensajes
+              </Link>
+            </Alerta>
+          )}
+
           <div className="card shadow-sm">
             <div className="card-body">
               <h2 className="h5">Últimas solicitudes</h2>

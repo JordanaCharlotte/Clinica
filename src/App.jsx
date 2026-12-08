@@ -39,6 +39,7 @@ import UsuarioDetalle from './pages/admin/UsuarioDetalle';
 import Reportes from './pages/admin/Reportes';
 import Perfil from './pages/admin/Perfil';
 import MiPerfil from './pages/MiPerfil';
+import MensajesAdmin from './pages/admin/MensajesAdmin';
 
 
 function App() {
@@ -90,6 +91,7 @@ function App() {
             <Route path="usuarios/:id" element={<UsuarioDetalle />} />
             <Route path="usuarios/:id/editar" element={<UsuarioFormulario />} />
             <Route path="reportes" element={<Reportes />} />
+            <Route path="mensajes" element={<MensajesAdmin />} />
             <Route path="perfil" element={<Perfil />} />
             <Route path="citas" element={<AdminCitas />} />
             <Route path="comprobante/:id" element={<ComprobanteAdmin />} />
