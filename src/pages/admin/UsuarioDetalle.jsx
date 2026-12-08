@@ -1,18 +1,20 @@
-// Página /admin/usuarios/:id: datos del usuario y sus citas.
+// Página /admin/usuarios/:id: datos del usuario y su historial de citas (desde el backend).
 import { Fragment, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { obtenerUsuarioPorId } from '../../services/authService';
-import { campo, obtenerCitas } from '../../services/fuentesDatos';
+import { nombreRol, obtenerCitasDeUsuario, obtenerUsuarioPorId } from '../../services/authService';
+import { formatearCLP } from '../../services/reporteService';
 
 export default function UsuarioDetalle() {
   const { id } = useParams();
   const [usuario, setUsuario] = useState(null);
+  const [citas, setCitas] = useState([]);
   const [cargando, setCargando] = useState(true);
 
-  // Busca el usuario en el backend.
+  // Trae el usuario (GET /api/usuarios/:id) y su historial (GET /api/usuarios/:id/citas) al mismo tiempo.
   useEffect(() => {
-    obtenerUsuarioPorId(id).then((encontrado) => {
+    Promise.all([obtenerUsuarioPorId(id), obtenerCitasDeUsuario(id)]).then(([encontrado, historial]) => {
       setUsuario(encontrado);
+      setCitas(historial);
       setCargando(false);
     });
   }, [id]);
@@ -30,18 +32,14 @@ export default function UsuarioDetalle() {
     );
   }
 
-  // Citas de este usuario (se comparan por correo).
-  const citas = obtenerCitas().filter((c) => {
-    const correo = c?.correo ?? c?.paciente?.correo ?? c?.persona?.correo ?? c?.cliente?.correo;
-    return String(correo ?? '').toLowerCase() === usuario.correo;
-  });
-
   const filas = [
     ['RUN', usuario.run],
     ['Correo', usuario.correo],
     ['Celular', usuario.telefono || 'No registrado'],
-    ['Rol', usuario.rol],
+    ['Rol', nombreRol(usuario.rol)],
+    ['Estado', usuario.activo === false ? 'Cuenta desactivada' : 'Cuenta activa'],
   ];
+  if (usuario.rol === 'nutricionista') filas.push(['Profesional', usuario.nutricionista_id ?? 'Sin vincular']);
 
   return (
     <>
@@ -65,29 +63,67 @@ export default function UsuarioDetalle() {
       </div>
 
       <div className="row g-4">
-        <div className="col-12 col-lg-6">
+        <div className="col-12 col-lg-4">
           <div className="card shadow-sm h-100">
             <div className="card-body">
               <h2 className="h5">Datos</h2>
               <dl className="row mb-0">
                 {filas.map(([etiqueta, valor]) => (
                   <Fragment key={etiqueta}>
-                    <dt className="col-4 text-body-secondary">{etiqueta}</dt>
-                    <dd className="col-8 text-break">{valor}</dd>
+                    <dt className="col-5 text-body-secondary">{etiqueta}</dt>
+                    <dd className="col-7 text-break">{valor}</dd>
                   </Fragment>
                 ))}
               </dl>
             </div>
           </div>
         </div>
-        <div className="col-12 col-lg-6">
+        <div className="col-12 col-lg-8">
           <div className="card shadow-sm h-100">
             <div className="card-body">
-              <h2 className="h5">Solicitudes de cita</h2>
-              <p className="display-6 mb-1">{citas.length}</p>
-              <p className="text-body-secondary small mb-0">
-                {citas.length ? `Última: ${campo.servicioCita(citas[citas.length - 1])}` : 'Todavía no tiene solicitudes.'}
-              </p>
+              <h2 className="h5">Historial de solicitudes ({citas.length})</h2>
+              {citas.length === 0 ? (
+                <p className="text-body-secondary mb-0">Todavía no tiene solicitudes de cita.</p>
+              ) : (
+                <div className="table-responsive">
+                  <table className="table table-sm align-middle mb-0">
+                    <thead>
+                      <tr>
+                        <th scope="col">N°</th>
+                        <th scope="col">Fecha</th>
+                        <th scope="col" className="d-none d-md-table-cell">Servicio</th>
+                        <th scope="col" className="d-none d-xl-table-cell">Nutricionista</th>
+                        <th scope="col">Estado</th>
+                        <th scope="col" className="text-end">Total</th>
+                        <th scope="col" className="text-end">
+                          <span className="visually-hidden">Comprobante</span>
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {citas.map((c) => (
+                        <tr key={c.id}>
+                          <td>{c.id}</td>
+                          <td className="text-nowrap">
+                            {c.fecha} {c.hora}
+                          </td>
+                          <td className="d-none d-md-table-cell">{c.servicio}</td>
+                          <td className="d-none d-xl-table-cell">{c.nutricionista}</td>
+                          <td>
+                            <span className="badge text-bg-light text-capitalize">{c.estado}</span>
+                          </td>
+                          <td className="text-end">{formatearCLP(c.precio)}</td>
+                          <td className="text-end">
+                            <Link to={`/admin/comprobante/${c.id}`} className="btn btn-outline-primary btn-sm">
+                              Ver
+                            </Link>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
             </div>
           </div>
         </div>

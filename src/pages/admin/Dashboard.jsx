@@ -1,10 +1,10 @@
 // Página principal del panel admin: tarjetas con totales y últimas solicitudes.
+// Todos los números vienen del backend (GET /api/reportes/resumen), calculados con la base de datos real.
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import Alerta from '../../components/atoms/Alerta';
 import { useAuth } from '../../context/AuthContext';
-import { obtenerUsuarios } from '../../services/authService';
-import { campo, obtenerCitas, obtenerNutricionistas, obtenerServicios } from '../../services/fuentesDatos';
-import { formatearCLP, resumenDashboard, ultimasCitas } from '../../services/reporteService';
+import { formatearCLP, obtenerResumen } from '../../services/reporteService';
 
 // Tarjeta con un número grande y un enlace opcional.
 function Tarjeta({ titulo, valor, detalle, enlace }) {
@@ -28,69 +28,88 @@ function Tarjeta({ titulo, valor, detalle, enlace }) {
 
 export default function Dashboard() {
   const { usuario } = useAuth();
-  // Lee los datos de los tres módulos: usuarios (Jordana), servicios (Davis) y citas (Vicente).
-  const [usuarios, setUsuarios] = useState([]);
-  // Usuarios desde el backend (GET /api/usuarios).
+  const [resumen, setResumen] = useState(null);
+  const [error, setError] = useState(null);
+
   useEffect(() => {
-    obtenerUsuarios().then(setUsuarios);
+    obtenerResumen().then((resultado) => {
+      if (resultado.ok) setResumen(resultado.datos);
+      else setError(resultado.error);
+    });
   }, []);
-  const servicios = obtenerServicios();
-  const citas = obtenerCitas();
-  const nutricionistas = obtenerNutricionistas();
-  const r = resumenDashboard({ usuarios, servicios, citas, nutricionistas });
-  const recientes = ultimasCitas(citas, 5);
 
   return (
     <>
       <h1 className="h3">Dashboard</h1>
       <p className="text-body-secondary">Hola, {usuario?.nombre}. Este es el resumen de la clínica.</p>
 
-      <div className="row g-3 mb-4">
-        <Tarjeta titulo="Usuarios" valor={r.totalUsuarios} detalle={`${r.totalClientes} clientes · ${r.totalAdmins} admin`}
-          enlace={{ to: '/admin/usuarios', texto: 'Gestionar usuarios' }} />
-        <Tarjeta titulo="Servicios" valor={r.totalServicios} detalle={`${r.totalNutricionistas} nutricionistas`} />
-        <Tarjeta titulo="Solicitudes de cita" valor={r.totalCitas} detalle={`${r.citasPendientes} por confirmar`} />
-        <Tarjeta titulo="Ingresos estimados" valor={formatearCLP(r.ingresos)} detalle="Sin contar canceladas"
-          enlace={{ to: '/admin/reportes', texto: 'Ver reportes' }} />
-      </div>
+      {error && <Alerta tipo="danger">{error}</Alerta>}
+      {!resumen && !error && <p className="text-body-secondary">Cargando resumen...</p>}
 
-      <div className="card shadow-sm">
-        <div className="card-body">
-          <h2 className="h5">Últimas solicitudes</h2>
-          {recientes.length === 0 ? (
-            <p className="text-body-secondary mb-0">Todavía no hay solicitudes de cita.</p>
-          ) : (
-            <div className="table-responsive">
-              <table className="table table-sm align-middle mb-0">
-                <thead>
-                  <tr>
-                    <th scope="col">N°</th>
-                    <th scope="col">Paciente</th>
-                    <th scope="col" className="d-none d-md-table-cell">Servicio</th>
-                    <th scope="col" className="d-none d-md-table-cell">Nutricionista</th>
-                    <th scope="col">Estado</th>
-                    <th scope="col" className="text-end">Total</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {recientes.map((c, i) => (
-                    <tr key={campo.numeroCita(c) + String(i)}>
-                      <td>{campo.numeroCita(c)}</td>
-                      <td>{campo.clienteCita(c)}</td>
-                      <td className="d-none d-md-table-cell">{campo.servicioCita(c)}</td>
-                      <td className="d-none d-md-table-cell">{campo.nutricionistaCita(c)}</td>
-                      <td>
-                        <span className="badge text-bg-light text-capitalize">{campo.estadoCita(c)}</span>
-                      </td>
-                      <td className="text-end">{formatearCLP(campo.totalCita(c))}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+      {resumen && (
+        <>
+          <div className="row g-3 mb-4">
+            <Tarjeta titulo="Usuarios" valor={resumen.total_usuarios}
+              detalle={`${resumen.total_pacientes} pacientes · ${resumen.total_cuentas_nutricionista} nutricionistas · ${resumen.total_admins} admin`}
+              enlace={{ to: '/admin/usuarios', texto: 'Gestionar usuarios' }} />
+            <Tarjeta titulo="Servicios" valor={resumen.total_servicios}
+              detalle={`${resumen.servicios_criticos} con pocos cupos · ${resumen.total_nutricionistas} profesionales`}
+              enlace={{ to: '/admin/criticos', texto: 'Ver ítems críticos' }} />
+            <Tarjeta titulo="Solicitudes de cita" valor={resumen.total_citas}
+              detalle={`${resumen.citas_pendientes} por confirmar · ${resumen.citas_proximas} próximas`}
+              enlace={{ to: '/admin/citas', texto: 'Gestionar citas' }} />
+            <Tarjeta titulo="Ingresos estimados" valor={formatearCLP(resumen.ingresos)}
+              detalle="Sin canceladas ni inasistencias" enlace={{ to: '/admin/reportes', texto: 'Ver reportes' }} />
+          </div>
+
+          {resumen.mensajes_sin_leer > 0 && (
+            <Alerta tipo="info">
+              Tienes {resumen.mensajes_sin_leer} mensajes de contacto sin leer.{' '}
+              <Link to="/admin/mensajes" className="alert-link">
+                Revisar mensajes
+              </Link>
+            </Alerta>
           )}
-        </div>
-      </div>
+
+          <div className="card shadow-sm">
+            <div className="card-body">
+              <h2 className="h5">Últimas solicitudes</h2>
+              {resumen.ultimas_citas.length === 0 ? (
+                <p className="text-body-secondary mb-0">Todavía no hay solicitudes de cita.</p>
+              ) : (
+                <div className="table-responsive">
+                  <table className="table table-sm align-middle mb-0">
+                    <thead>
+                      <tr>
+                        <th scope="col">N°</th>
+                        <th scope="col">Paciente</th>
+                        <th scope="col" className="d-none d-md-table-cell">Servicio</th>
+                        <th scope="col" className="d-none d-md-table-cell">Nutricionista</th>
+                        <th scope="col">Estado</th>
+                        <th scope="col" className="text-end">Total</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {resumen.ultimas_citas.map((c) => (
+                        <tr key={c.id}>
+                          <td>{c.id}</td>
+                          <td>{c.paciente}</td>
+                          <td className="d-none d-md-table-cell">{c.servicio}</td>
+                          <td className="d-none d-md-table-cell">{c.nutricionista}</td>
+                          <td>
+                            <span className="badge text-bg-light text-capitalize">{c.estado}</span>
+                          </td>
+                          <td className="text-end">{formatearCLP(c.precio)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          </div>
+        </>
+      )}
     </>
   );
 }

@@ -1,8 +1,9 @@
-// Página de reportes: citas por estado y nutricionista, ingresos por servicio y descarga en CSV.
+// Página de reportes: atenciones por período, estado y nutricionista, tasa de inasistencia,
+// ingresos por servicio y descarga en CSV. Los datos vienen del backend (GET /api/reportes/citas).
 import { useEffect, useState } from 'react';
-import { obtenerUsuarios } from '../../services/authService';
-import { campo, obtenerCitas, obtenerServicios } from '../../services/fuentesDatos';
-import { aCSV, contarPor, formatearCLP, ingresosPor, ingresosTotales } from '../../services/reporteService';
+import Alerta from '../../components/atoms/Alerta';
+import { listarNutricionistas } from '../../services/nutricionistaService';
+import { aCSV, formatearCLP, obtenerReporteCitas } from '../../services/reporteService';
 
 // Barra horizontal simple con Bootstrap (sin librerías de gráficos).
 function Barras({ titulo, filas, formato = (f) => f.cantidad, valor = (f) => f.cantidad }) {
@@ -11,7 +12,7 @@ function Barras({ titulo, filas, formato = (f) => f.cantidad, valor = (f) => f.c
     <div className="card shadow-sm h-100">
       <div className="card-body">
         <h2 className="h6">{titulo}</h2>
-        {filas.length === 0 && <p className="small text-body-secondary mb-0">Sin datos todavía.</p>}
+        {filas.length === 0 && <p className="small text-body-secondary mb-0">Sin datos en este período.</p>}
         {filas.map((f) => (
           <div key={f.etiqueta} className="mb-2">
             <div className="d-flex justify-content-between small">
@@ -29,36 +30,76 @@ function Barras({ titulo, filas, formato = (f) => f.cantidad, valor = (f) => f.c
   );
 }
 
+// Tarjeta con un número.
+function Indicador({ titulo, valor, detalle }) {
+  return (
+    <div className="col-6 col-lg-3">
+      <div className="card shadow-sm h-100">
+        <div className="card-body">
+          <p className="small text-body-secondary mb-1">{titulo}</p>
+          <p className="h3 mb-0">{valor}</p>
+          {detalle && <p className="small text-body-secondary mb-0">{detalle}</p>}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+const SIN_FILTROS = { desde: '', hasta: '', nutricionistaId: '' };
+
 export default function Reportes() {
-  const todasLasCitas = obtenerCitas();
-  const servicios = obtenerServicios();
-  const [usuarios, setUsuarios] = useState([]);
-  // Usuarios desde el backend (GET /api/usuarios).
+  const [filtros, setFiltros] = useState(SIN_FILTROS);
+  const [nutricionistas, setNutricionistas] = useState([]);
+  const [reporte, setReporte] = useState(null);
+  const [error, setError] = useState(null);
+  const [cargando, setCargando] = useState(true);
+
+  // Lista de profesionales para el filtro (GET /api/nutricionistas).
   useEffect(() => {
-    obtenerUsuarios().then(setUsuarios);
+    listarNutricionistas()
+      .then((lista) => setNutricionistas(Array.isArray(lista) ? lista : []))
+      .catch(() => setNutricionistas([]));
   }, []);
-  const [nutricionista, setNutricionista] = useState('todos');
 
-  const nombresNutricionistas = [...new Set(todasLasCitas.map(campo.nutricionistaCita))];
-  const citas =
-    nutricionista === 'todos' ? todasLasCitas : todasLasCitas.filter((c) => campo.nutricionistaCita(c) === nutricionista);
+  // Cada vez que cambia un filtro se vuelve a pedir el reporte, sin recargar la página.
+  useEffect(() => {
+    let vigente = true;
+    obtenerReporteCitas(filtros).then((resultado) => {
+      if (!vigente) return;
+      if (resultado.ok) {
+        setReporte(resultado.datos);
+        setError(null);
+      } else {
+        setError(resultado.error);
+      }
+      setCargando(false);
+    });
+    return () => {
+      vigente = false;
+    };
+  }, [filtros]);
 
-  const porEstado = contarPor(citas, campo.estadoCita);
-  const porNutricionista = contarPor(citas, campo.nutricionistaCita);
-  const ingresosServicio = ingresosPor(citas, campo.servicioCita);
-  const serviciosPorCategoria = contarPor(servicios, campo.categoriaServicio);
-  const usuariosPorRol = contarPor(usuarios, (u) => u.rol);
+  function cambiarFiltro(evento) {
+    setCargando(true);
+    setFiltros({ ...filtros, [evento.target.name]: evento.target.value });
+  }
 
-  // Arma un archivo CSV con las citas filtradas y lo descarga.
+  function limpiarFiltros() {
+    setCargando(true);
+    setFiltros(SIN_FILTROS);
+  }
+
+  // Arma un archivo CSV con las citas del período y lo descarga.
   function descargarCSV() {
-    const filas = citas.map((c) => ({
-      numero: campo.numeroCita(c),
-      paciente: campo.clienteCita(c),
-      servicio: campo.servicioCita(c),
-      nutricionista: campo.nutricionistaCita(c),
-      fecha: campo.fechaCita(c),
-      estado: campo.estadoCita(c),
-      total: campo.totalCita(c),
+    const filas = reporte.citas.map((c) => ({
+      numero: c.id,
+      fecha: c.fecha,
+      hora: c.hora,
+      paciente: c.paciente,
+      servicio: c.servicio,
+      nutricionista: c.nutricionista,
+      estado: c.estado,
+      total: c.precio,
     }));
     // BOM para que Excel reconozca los acentos.
     const blob = new Blob(['﻿' + aCSV(filas)], { type: 'text/csv;charset=utf-8' });
@@ -73,70 +114,80 @@ export default function Reportes() {
   return (
     <>
       <div className="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2 mb-3">
-        <h1 className="h3 mb-0">Reportes</h1>
-        <div className="d-flex flex-column flex-sm-row gap-2">
-          <label htmlFor="filtro-nutricionista" className="visually-hidden">
-            Filtrar por nutricionista
-          </label>
-          <select id="filtro-nutricionista" className="form-select" value={nutricionista}
-            onChange={(e) => setNutricionista(e.target.value)}>
-            <option value="todos">Todos los nutricionistas</option>
-            {nombresNutricionistas.map((n) => (
-              <option key={n} value={n}>
-                {n}
+        <h1 className="h3 mb-0">Reportes de atención</h1>
+        <button type="button" className="btn btn-outline-primary text-nowrap" onClick={descargarCSV}
+          disabled={!reporte?.citas?.length}>
+          Descargar CSV
+        </button>
+      </div>
+
+      <form className="row g-2 mb-3" onSubmit={(e) => e.preventDefault()} aria-label="Filtros del reporte">
+        <div className="col-6 col-md-3">
+          <label htmlFor="rep-desde" className="form-label small mb-1">Desde</label>
+          <input id="rep-desde" name="desde" type="date" className="form-control" value={filtros.desde}
+            onChange={cambiarFiltro} />
+        </div>
+        <div className="col-6 col-md-3">
+          <label htmlFor="rep-hasta" className="form-label small mb-1">Hasta</label>
+          <input id="rep-hasta" name="hasta" type="date" className="form-control" value={filtros.hasta}
+            onChange={cambiarFiltro} />
+        </div>
+        <div className="col-12 col-md-4">
+          <label htmlFor="rep-nutricionista" className="form-label small mb-1">Nutricionista</label>
+          <select id="rep-nutricionista" name="nutricionistaId" className="form-select" value={filtros.nutricionistaId}
+            onChange={cambiarFiltro}>
+            <option value="">Todos los nutricionistas</option>
+            {nutricionistas.map((n) => (
+              <option key={n.id} value={n.id}>
+                {n.nombre}
               </option>
             ))}
           </select>
-          <button type="button" className="btn btn-outline-primary text-nowrap" onClick={descargarCSV} disabled={!citas.length}>
-            Descargar CSV
+        </div>
+        <div className="col-12 col-md-2 d-flex align-items-end">
+          <button type="button" className="btn btn-outline-secondary w-100" onClick={limpiarFiltros}>
+            Limpiar
           </button>
         </div>
-      </div>
+      </form>
 
-      <div className="row g-3 mb-3">
-        <div className="col-12 col-sm-6 col-lg-4">
-          <div className="card shadow-sm">
-            <div className="card-body">
-              <p className="small text-body-secondary mb-1">Solicitudes</p>
-              <p className="h3 mb-0">{citas.length}</p>
-            </div>
-          </div>
-        </div>
-        <div className="col-12 col-sm-6 col-lg-4">
-          <div className="card shadow-sm">
-            <div className="card-body">
-              <p className="small text-body-secondary mb-1">Ingresos estimados</p>
-              <p className="h3 mb-0">{formatearCLP(ingresosTotales(citas))}</p>
-            </div>
-          </div>
-        </div>
-        <div className="col-12 col-lg-4">
-          <div className="card shadow-sm">
-            <div className="card-body">
-              <p className="small text-body-secondary mb-1">Ticket promedio</p>
-              <p className="h3 mb-0">{formatearCLP(citas.length ? ingresosTotales(citas) / citas.length : 0)}</p>
-            </div>
-          </div>
-        </div>
-      </div>
+      {error && <Alerta tipo="danger">{error}</Alerta>}
+      {cargando && !reporte && <p className="text-body-secondary">Cargando reporte...</p>}
 
-      <div className="row g-3">
-        <div className="col-12 col-lg-6">
-          <Barras titulo="Solicitudes por estado" filas={porEstado} formato={(f) => `${f.cantidad} (${f.porcentaje}%)`} />
-        </div>
-        <div className="col-12 col-lg-6">
-          <Barras titulo="Solicitudes por nutricionista" filas={porNutricionista} />
-        </div>
-        <div className="col-12 col-lg-6">
-          <Barras titulo="Ingresos por servicio" filas={ingresosServicio} valor={(f) => f.monto} formato={(f) => formatearCLP(f.monto)} />
-        </div>
-        <div className="col-12 col-lg-3">
-          <Barras titulo="Servicios por categoría" filas={serviciosPorCategoria} />
-        </div>
-        <div className="col-12 col-lg-3">
-          <Barras titulo="Usuarios por rol" filas={usuariosPorRol} />
-        </div>
-      </div>
+      {reporte && (
+        <>
+          <div className="row g-3 mb-3">
+            <Indicador titulo="Atenciones" valor={reporte.total_citas} detalle="Citas en el período" />
+            <Indicador titulo="Inasistencias" valor={reporte.inasistencias}
+              detalle={`Tasa: ${reporte.tasa_inasistencia}%`} />
+            <Indicador titulo="Ingresos" valor={formatearCLP(reporte.ingresos)} detalle="Sin canceladas ni inasistencias" />
+            <Indicador titulo="Ticket promedio"
+              valor={formatearCLP(reporte.total_citas ? reporte.ingresos / reporte.total_citas : 0)} />
+          </div>
+
+          <div className="row g-3 mb-3">
+            <div className="col-12 col-lg-6">
+              <Barras titulo="Atenciones por mes" filas={reporte.por_mes} />
+            </div>
+            <div className="col-12 col-lg-6">
+              <Barras titulo="Citas por estado" filas={reporte.por_estado}
+                formato={(f) => `${f.cantidad} (${f.porcentaje}%)`} />
+            </div>
+            <div className="col-12 col-lg-6">
+              <Barras titulo="Distribución por nutricionista" filas={reporte.por_nutricionista}
+                formato={(f) => `${f.cantidad} · ${f.tasa_inasistencia}% inasistencia`} />
+            </div>
+            <div className="col-12 col-lg-6">
+              <Barras titulo="Ingresos por servicio" filas={reporte.ingresos_por_servicio} valor={(f) => f.monto}
+                formato={(f) => formatearCLP(f.monto)} />
+            </div>
+          </div>
+          <p className="small text-body-secondary">
+            Los reportes muestran solo datos administrativos (cantidades, estados y montos), sin información clínica de
+            los pacientes.
+          </p>
+        </>
+      )}
     </>
   );
 }

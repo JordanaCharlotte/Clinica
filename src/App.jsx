@@ -38,6 +38,8 @@ import UsuarioFormulario from './pages/admin/UsuarioFormulario';
 import UsuarioDetalle from './pages/admin/UsuarioDetalle';
 import Reportes from './pages/admin/Reportes';
 import Perfil from './pages/admin/Perfil';
+import MiPerfil from './pages/MiPerfil';
+import MensajesAdmin from './pages/admin/MensajesAdmin';
 
 
 function App() {
@@ -54,6 +56,10 @@ function App() {
           <Route path="/blog" element={<Blog />} />
           <Route path="/blog/:slug" element={<BlogDetalle />} />
           <Route path="/contacto" element={<Contacto />} />
+          {/* Perfil propio: cualquier persona con sesión iniciada */}
+          <Route element={<RutaProtegida />}>
+            <Route path="/perfil" element={<MiPerfil />} />
+          </Route>
           <Route path="/mis-citas" element={<MisCitas />} />
           <Route path="*" element={<NoEncontrada />} />
           
@@ -85,6 +91,7 @@ function App() {
             <Route path="usuarios/:id" element={<UsuarioDetalle />} />
             <Route path="usuarios/:id/editar" element={<UsuarioFormulario />} />
             <Route path="reportes" element={<Reportes />} />
+            <Route path="mensajes" element={<MensajesAdmin />} />
             <Route path="perfil" element={<Perfil />} />
             <Route path="citas" element={<AdminCitas />} />
             <Route path="comprobante/:id" element={<ComprobanteAdmin />} />
