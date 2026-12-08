@@ -2,7 +2,7 @@ import { Link, useLocation } from 'react-router-dom';
 import Alerta from '../components/atoms/Alerta';
 import IlustracionPlato from '../components/atoms/IlustracionPlato';
 import { useAuth } from '../context/AuthContext';
-import { campo, obtenerNutricionistas, obtenerServicios } from '../services/fuentesDatos';
+import { campo, useDatosPublicos } from '../services/fuentesDatos';
 import { formatearCLP } from '../services/reporteService';
 
 // Los 3 pasos de "cómo funciona".
@@ -43,8 +43,9 @@ function iconoPara(especialidad = '') {
 export default function Inicio() {
   const { usuario } = useAuth();
   const location = useLocation();
-  const destacados = obtenerServicios().slice(0, 3);
-  const equipo = obtenerNutricionistas();
+  // Servicios y equipo desde el backend.
+  const { servicios, nutricionistas: equipo } = useDatosPublicos();
+  const destacados = servicios.filter((s) => s.oferta).concat(servicios.filter((s) => !s.oferta)).slice(0, 3);
 
   return (
     <>
