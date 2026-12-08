@@ -92,7 +92,7 @@ export default function UsuarioDetalle() {
                         <th scope="col">N°</th>
                         <th scope="col">Fecha</th>
                         <th scope="col" className="d-none d-md-table-cell">Servicio</th>
-                        <th scope="col" className="d-none d-md-table-cell">Nutricionista</th>
+                        <th scope="col" className="d-none d-xl-table-cell">Nutricionista</th>
                         <th scope="col">Estado</th>
                         <th scope="col" className="text-end">Total</th>
                         <th scope="col" className="text-end">
@@ -108,14 +108,14 @@ export default function UsuarioDetalle() {
                             {c.fecha} {c.hora}
                           </td>
                           <td className="d-none d-md-table-cell">{c.servicio}</td>
-                          <td className="d-none d-md-table-cell">{c.nutricionista}</td>
+                          <td className="d-none d-xl-table-cell">{c.nutricionista}</td>
                           <td>
                             <span className="badge text-bg-light text-capitalize">{c.estado}</span>
                           </td>
                           <td className="text-end">{formatearCLP(c.precio)}</td>
                           <td className="text-end">
                             <Link to={`/admin/comprobante/${c.id}`} className="btn btn-outline-primary btn-sm">
-                              Comprobante
+                              Ver
                             </Link>
                           </td>
                         </tr>
