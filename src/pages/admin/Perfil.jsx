@@ -1,8 +1,9 @@
-// Página "Mi perfil": la persona cambia su nombre, teléfono o contraseña.
+// Página "Mi perfil": la persona cambia su nombre, teléfono o contraseña (PUT /api/auth/me).
 import { useState } from 'react';
 import CampoFormulario from '../../components/molecules/CampoFormulario';
 import Alerta from '../../components/atoms/Alerta';
 import { useAuth } from '../../context/AuthContext';
+import { nombreRol } from '../../services/authService';
 import useFormulario from '../../hooks/useFormulario';
 import { validarPerfil } from '../../utils/validaciones';
 
@@ -51,9 +52,9 @@ export default function Perfil() {
               </p>
               <p className="mb-0">
                 <span className="text-body-secondary">Rol:</span>{' '}
-                <span className="badge text-bg-dark">{usuario?.rol}</span>
+                <span className="badge text-bg-dark">{nombreRol(usuario?.rol)}</span>
               </p>
-              <p className="small text-body-secondary mt-3 mb-0">El correo, el RUN y el rol solo los cambia otro administrador.</p>
+              <p className="small text-body-secondary mt-3 mb-0">El correo, el RUN y el rol solo los puede cambiar un administrador.</p>
             </div>
           </div>
         </div>

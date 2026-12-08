@@ -30,9 +30,13 @@ export default function NavbarSesion() {
   return (
     <div className="d-flex flex-column flex-lg-row align-items-lg-center gap-2 mt-2 mt-lg-0">
       <span className="small text-white-50">Hola, {usuario.nombre}</span>
-      {esAdmin && (
+      {esAdmin ? (
         <Link to="/admin" className="btn btn-outline-light btn-sm">
           Panel admin
+        </Link>
+      ) : (
+        <Link to="/perfil" className="btn btn-outline-light btn-sm">
+          Mi perfil
         </Link>
       )}
       <button type="button" className="btn btn-outline-light btn-sm" onClick={salir}>
