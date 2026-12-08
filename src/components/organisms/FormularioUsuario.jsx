@@ -1,19 +1,38 @@
 // Formulario del admin para crear o editar usuarios (se usa en UsuarioFormulario).
+import { useEffect, useState } from 'react';
 import CampoFormulario from '../molecules/CampoFormulario';
 import useFormulario from '../../hooks/useFormulario';
+import { listarNutricionistas } from '../../services/nutricionistaService';
 import { formatearRun, sugerirCorreo, validarUsuario } from '../../utils/validaciones';
 
-const VACIO = { run: '', nombre: '', apellidos: '', correo: '', telefono: '', rol: 'cliente', password: '' };
+const VACIO = { run: '', nombre: '', apellidos: '', correo: '', telefono: '', rol: 'cliente', nutricionistaId: '', password: '' };
+
+// Roles que puede asignar el administrador. "cliente" es el paciente de la clínica.
+const OPCIONES_ROL = [
+  { valor: 'cliente', texto: 'Paciente' },
+  { valor: 'nutricionista', texto: 'Nutricionista' },
+  { valor: 'admin', texto: 'Administrador' },
+];
 
 // Formulario del admin para crear o editar usuarios.
 // onGuardar(datos) devuelve { ok, error, campo } del authService.
 export default function FormularioUsuario({ usuarioInicial, onGuardar, onCancelar, textoBoton = 'Guardar' }) {
   const esEdicion = Boolean(usuarioInicial);
   const { valores, setValores, errores, setErrores, manejarCambio, manejarBlur, validarTodo } = useFormulario(
-    usuarioInicial ? { ...VACIO, ...usuarioInicial, password: '' } : VACIO,
+    usuarioInicial
+      ? { ...VACIO, ...usuarioInicial, nutricionistaId: usuarioInicial.nutricionista_id ?? '', password: '' }
+      : VACIO,
     (datos) => validarUsuario(datos, { esEdicion }),
   );
   const sugerencia = sugerirCorreo(valores.correo);
+
+  // Profesionales de la clínica (GET /api/nutricionistas), para vincular una cuenta de nutricionista.
+  const [nutricionistas, setNutricionistas] = useState([]);
+  useEffect(() => {
+    listarNutricionistas()
+      .then((lista) => setNutricionistas(Array.isArray(lista) ? lista : []))
+      .catch(() => setNutricionistas([]));
+  }, []);
 
   // Si el servicio responde que el correo o RUN ya existe, se marca ese campo en rojo.
   async function manejarEnvio(evento) {
@@ -52,9 +71,17 @@ export default function FormularioUsuario({ usuarioInicial, onGuardar, onCancela
         </div>
         <div className="col-12 col-md-6">
           <CampoFormulario id="usr-rol" name="rol" type="select" label="Rol" value={valores.rol}
-            onChange={manejarCambio} onBlur={manejarBlur} error={errores.rol} required
-            opciones={[{ valor: 'cliente', texto: 'Cliente' }, { valor: 'admin', texto: 'Administrador' }]} />
+            onChange={manejarCambio} onBlur={manejarBlur} error={errores.rol} required opciones={OPCIONES_ROL} />
         </div>
+        {valores.rol === 'nutricionista' && (
+          <div className="col-12 col-md-6">
+            <CampoFormulario id="usr-nutricionista" name="nutricionistaId" type="select" label="Profesional vinculado"
+              value={valores.nutricionistaId} onChange={manejarCambio} onBlur={manejarBlur}
+              error={errores.nutricionistaId} required
+              ayuda="La cuenta verá la agenda de este profesional."
+              opciones={nutricionistas.map((n) => ({ valor: n.id, texto: n.nombre }))} />
+          </div>
+        )}
         <div className="col-12 col-md-6">
           <CampoFormulario id="usr-password" name="password" type="password"
             label={esEdicion ? 'Nueva contraseña (opcional)' : 'Contraseña'} value={valores.password}

@@ -1,9 +1,11 @@
-// Listado de usuarios del admin: buscar, filtrar por rol, ver, editar y eliminar.
+// Listado de usuarios del admin: buscar, filtrar por rol y estado, ver, editar, activar/desactivar y eliminar.
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import Alerta from '../../components/atoms/Alerta';
 import { useAuth } from '../../context/AuthContext';
-import { eliminarUsuario, obtenerUsuarios } from '../../services/authService';
+import { cambiarEstadoUsuario, eliminarUsuario, nombreRol, obtenerUsuarios } from '../../services/authService';
+
+const COLOR_ROL = { admin: 'text-bg-dark', nutricionista: 'text-bg-info', cliente: 'text-bg-secondary' };
 
 export default function Usuarios() {
   const { usuario: sesion } = useAuth();
@@ -20,6 +22,7 @@ export default function Usuarios() {
   }, []);
   const [busqueda, setBusqueda] = useState('');
   const [filtroRol, setFiltroRol] = useState('todos');
+  const [filtroEstado, setFiltroEstado] = useState('todos');
   const [porEliminar, setPorEliminar] = useState(null);
   const [mensaje, setMensaje] = useState(location.state?.mensaje ? { tipo: 'success', texto: location.state.mensaje } : null);
 
@@ -28,11 +31,28 @@ export default function Usuarios() {
     const texto = busqueda.trim().toLowerCase();
     return usuarios.filter((u) => {
       const coincideRol = filtroRol === 'todos' || u.rol === filtroRol;
+      const coincideEstado =
+        filtroEstado === 'todos' || (filtroEstado === 'activos' ? u.activo !== false : u.activo === false);
       const coincideTexto =
         !texto || `${u.nombre} ${u.apellidos} ${u.correo} ${u.run}`.toLowerCase().includes(texto);
-      return coincideRol && coincideTexto;
+      return coincideRol && coincideEstado && coincideTexto;
     });
-  }, [usuarios, busqueda, filtroRol]);
+  }, [usuarios, busqueda, filtroRol, filtroEstado]);
+
+  // Activa o desactiva la cuenta (PATCH /api/usuarios/:id/estado) y actualiza la fila sin recargar.
+  async function alternarEstado(u) {
+    const activar = u.activo === false;
+    const resultado = await cambiarEstadoUsuario(u.id, activar);
+    if (!resultado.ok) {
+      setMensaje({ tipo: 'danger', texto: resultado.error });
+      return;
+    }
+    setUsuarios((lista) => lista.map((x) => (x.id === u.id ? resultado.usuario : x)));
+    setMensaje({
+      tipo: 'success',
+      texto: `La cuenta de ${u.correo} quedó ${activar ? 'activa' : 'desactivada'}.`,
+    });
+  }
 
   // Elimina después de confirmar en pantalla y vuelve a cargar la lista.
   async function confirmarEliminar(id) {
@@ -62,21 +82,33 @@ export default function Usuarios() {
       )}
 
       <div className="row g-2 mb-3">
-        <div className="col-12 col-md-8">
+        <div className="col-12 col-md-6">
           <label htmlFor="buscar-usuario" className="visually-hidden">
             Buscar usuario
           </label>
           <input id="buscar-usuario" type="search" className="form-control" placeholder="Buscar por nombre, correo o RUN"
             value={busqueda} onChange={(e) => setBusqueda(e.target.value)} />
         </div>
-        <div className="col-12 col-md-4">
+        <div className="col-6 col-md-3">
           <label htmlFor="filtro-rol" className="visually-hidden">
             Filtrar por rol
           </label>
           <select id="filtro-rol" className="form-select" value={filtroRol} onChange={(e) => setFiltroRol(e.target.value)}>
             <option value="todos">Todos los roles</option>
             <option value="admin">Administradores</option>
-            <option value="cliente">Clientes</option>
+            <option value="nutricionista">Nutricionistas</option>
+            <option value="cliente">Pacientes</option>
+          </select>
+        </div>
+        <div className="col-6 col-md-3">
+          <label htmlFor="filtro-estado" className="visually-hidden">
+            Filtrar por estado
+          </label>
+          <select id="filtro-estado" className="form-select" value={filtroEstado}
+            onChange={(e) => setFiltroEstado(e.target.value)}>
+            <option value="todos">Activos y desactivados</option>
+            <option value="activos">Solo activos</option>
+            <option value="desactivados">Solo desactivados</option>
           </select>
         </div>
       </div>
@@ -89,19 +121,27 @@ export default function Usuarios() {
               <th scope="col" className="d-none d-md-table-cell">RUN</th>
               <th scope="col">Correo</th>
               <th scope="col">Rol</th>
+              <th scope="col" className="d-none d-sm-table-cell">Estado</th>
               <th scope="col" className="text-end">Acciones</th>
             </tr>
           </thead>
           <tbody>
             {visibles.map((u) => (
-              <tr key={u.id}>
+              <tr key={u.id} className={u.activo === false ? 'text-body-secondary' : undefined}>
                 <td>
                   {u.nombre} {u.apellidos}
                 </td>
                 <td className="d-none d-md-table-cell">{u.run}</td>
                 <td className="text-break">{u.correo}</td>
                 <td>
-                  <span className={`badge ${u.rol === 'admin' ? 'text-bg-dark' : 'text-bg-secondary'}`}>{u.rol}</span>
+                  <span className={`badge ${COLOR_ROL[u.rol] ?? 'text-bg-secondary'}`}>{nombreRol(u.rol)}</span>
+                </td>
+                <td className="d-none d-sm-table-cell">
+                  {u.activo === false ? (
+                    <span className="badge text-bg-warning">Desactivada</span>
+                  ) : (
+                    <span className="badge text-bg-success">Activa</span>
+                  )}
                 </td>
                 <td className="text-end">
                   {porEliminar === u.id ? (
@@ -123,9 +163,14 @@ export default function Usuarios() {
                         Editar
                       </Link>
                       {String(u.id) !== String(sesion?.id) && (
-                        <button type="button" className="btn btn-outline-danger btn-sm" onClick={() => setPorEliminar(u.id)}>
-                          Eliminar
-                        </button>
+                        <>
+                          <button type="button" className="btn btn-outline-warning btn-sm" onClick={() => alternarEstado(u)}>
+                            {u.activo === false ? 'Activar' : 'Desactivar'}
+                          </button>
+                          <button type="button" className="btn btn-outline-danger btn-sm" onClick={() => setPorEliminar(u.id)}>
+                            Eliminar
+                          </button>
+                        </>
                       )}
                     </div>
                   )}
@@ -134,7 +179,7 @@ export default function Usuarios() {
             ))}
             {visibles.length === 0 && (
               <tr>
-                <td colSpan={5} className="text-center text-body-secondary py-4">
+                <td colSpan={6} className="text-center text-body-secondary py-4">
                   {cargando ? 'Cargando usuarios...' : 'No hay usuarios que coincidan con la búsqueda.'}
                 </td>
               </tr>

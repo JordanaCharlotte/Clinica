@@ -213,7 +213,10 @@ export function validarUsuario(datos = {}, { esEdicion = false } = {}) {
     apellidos: validarNombre(datos.apellidos, 'Los apellidos'),
     correo: validarCorreo(datos.correo),
     telefono: validarTelefono(datos.telefono),
-    rol: ['admin', 'cliente'].includes(datos.rol) ? null : 'Elige un rol.',
+    rol: ['admin', 'cliente', 'nutricionista'].includes(datos.rol) ? null : 'Elige un rol.',
+    nutricionistaId: datos.rol === 'nutricionista' && !datos.nutricionistaId
+      ? 'Elige qué nutricionista es esta cuenta.'
+      : null,
     password: esEdicion && passwordVacia ? null : validarPassword(datos.password),
   });
 }

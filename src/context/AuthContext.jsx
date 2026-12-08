@@ -5,6 +5,9 @@ import * as authService from '../services/authService';
 
 const AuthContext = createContext(null);
 
+// Cada cuántos minutos se renueva el token (vence a los 15).
+const MINUTOS_RENOVACION = 10;
+
 export function AuthProvider({ children }) {
   // La sesión se lee desde localStorage al montar la app (persiste aunque se recargue la página).
   const [usuario, setUsuario] = useState(() => authService.obtenerSesion());
@@ -17,7 +20,7 @@ export function AuthProvider({ children }) {
     authService.obtenerUsuarioActual().then((resultado) => {
       if (!activo) return;
       if (resultado.ok) setUsuario(resultado.usuario);
-      else if (resultado.estado === 401 || resultado.estado === 404) {
+      else if ([401, 403, 404].includes(resultado.estado)) {
         authService.cerrarSesion();
         setUsuario(null);
       }
@@ -26,6 +29,21 @@ export function AuthProvider({ children }) {
       activo = false;
     };
   }, []);
+
+  // Renovación del token: el JWT vence a los 15 minutos. Mientras haya sesión abierta,
+  // cada 10 minutos se pide uno nuevo (POST /auth/renovar). Si ya no es válido, se cierra la sesión.
+  useEffect(() => {
+    if (!usuario) return undefined;
+    const intervalo = setInterval(async () => {
+      const resultado = await authService.renovarToken();
+      if (resultado.ok) setUsuario(resultado.usuario);
+      else if ([401, 403, 404].includes(resultado.estado)) {
+        authService.cerrarSesion();
+        setUsuario(null);
+      }
+    }, MINUTOS_RENOVACION * 60 * 1000);
+    return () => clearInterval(intervalo);
+  }, [usuario?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Inicia sesión y, si sale bien, actualiza el estado para que el Navbar cambie.
   const login = useCallback(async (correo, password) => {
@@ -50,10 +68,9 @@ export function AuthProvider({ children }) {
   const actualizarPerfil = useCallback(
     async (cambios) => {
       if (!usuario) return { ok: false, error: 'No hay sesión iniciada.' };
-      // Desde el perfil no se puede cambiar el rol propio: se manda el rol actual.
-      const { rol: _rol, ...permitidos } = cambios;
-      const resultado = await authService.actualizarUsuario(usuario.id, { ...usuario, ...permitidos, rol: usuario.rol });
-      if (resultado.ok) setUsuario(authService.obtenerSesion());
+      // PUT /api/auth/me: el backend solo acepta nombre, apellidos, teléfono y contraseña.
+      const resultado = await authService.actualizarPerfil(cambios);
+      if (resultado.ok) setUsuario(resultado.usuario);
       return resultado;
     },
     [usuario],
@@ -65,6 +82,7 @@ export function AuthProvider({ children }) {
       usuario,
       estaAutenticado: Boolean(usuario),
       esAdmin: usuario?.rol === 'admin',
+      esNutricionista: usuario?.rol === 'nutricionista',
       login,
       registrar,
       logout,
@@ -81,6 +99,7 @@ const SIN_SESION = {
   usuario: null,
   estaAutenticado: false,
   esAdmin: false,
+  esNutricionista: false,
   login: async () => ({ ok: false, error: 'No hay AuthProvider.' }),
   registrar: async () => ({ ok: false, error: 'No hay AuthProvider.' }),
   logout: () => {},

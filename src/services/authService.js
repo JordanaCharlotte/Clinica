@@ -71,10 +71,35 @@ export async function obtenerUsuarios() {
   }
 }
 
-// El backend no tiene GET /usuarios/:id, así que se busca dentro de la lista.
+// GET /api/usuarios/:id (solo admin). Devuelve el usuario o null si no existe.
 export async function obtenerUsuarioPorId(id) {
-  const usuarios = await obtenerUsuarios();
-  return usuarios.find((u) => String(u.id) === String(id)) ?? null;
+  try {
+    const respuesta = await api.get('/usuarios/' + id);
+    return respuesta.data;
+  } catch {
+    return null;
+  }
+}
+
+// GET /api/usuarios/:id/citas (solo admin): historial de solicitudes del usuario.
+export async function obtenerCitasDeUsuario(id) {
+  try {
+    const respuesta = await api.get('/usuarios/' + id + '/citas');
+    return Array.isArray(respuesta.data) ? respuesta.data : [];
+  } catch {
+    return [];
+  }
+}
+
+// PATCH /api/usuarios/:id/estado (solo admin): activa o desactiva una cuenta.
+// Una cuenta desactivada no puede iniciar sesión, pero su historial se conserva.
+export async function cambiarEstadoUsuario(id, activo) {
+  try {
+    const respuesta = await api.patch('/usuarios/' + id + '/estado', { activo });
+    return { ok: true, usuario: respuesta.data };
+  } catch (error) {
+    return errorDeApi(error, 'No se pudo cambiar el estado de la cuenta.');
+  }
 }
 
 // Registro público: POST /api/auth/register. El backend siempre lo crea como cliente,
@@ -91,14 +116,18 @@ export async function registrarUsuario(datos) {
 }
 
 // El admin crea un usuario: POST /auth/register sin guardar el token (la sesión sigue siendo la del admin).
-// Si se pidió rol admin, se asigna después con PUT /usuarios/:id.
+// El registro siempre crea pacientes; si se pidió otro rol (admin o nutricionista), se asigna después con PUT /usuarios/:id.
 export async function crearUsuario(datos) {
   try {
     // El backend exige aceptar los términos; al crear desde el panel admin se marca automáticamente.
     const respuesta = await api.post('/auth/register', { ...datos, confirmarPassword: datos.password, aceptaTerminos: true });
     let usuario = respuesta.data.usuario;
-    if (datos.rol === 'admin') {
-      const cambio = await api.put('/usuarios/' + usuario.id, { ...usuario, rol: 'admin' });
+    if (datos.rol && datos.rol !== 'cliente') {
+      const cambio = await api.put('/usuarios/' + usuario.id, {
+        ...usuario,
+        rol: datos.rol,
+        nutricionistaId: datos.nutricionistaId,
+      });
       usuario = cambio.data;
     }
     return { ok: true, usuario };
@@ -133,12 +162,39 @@ export async function eliminarUsuario(id) {
   }
 }
 
+// PUT /api/auth/me: la persona con sesión edita su propio perfil (nombre, apellidos, teléfono y contraseña).
+// El backend no deja cambiar el rol, el RUN ni el correo desde aquí.
+export async function actualizarPerfil(cambios) {
+  const { nombre, apellidos, telefono, password, confirmarPassword } = cambios;
+  const datos = { nombre, apellidos, telefono };
+  if (password) Object.assign(datos, { password, confirmarPassword });
+  try {
+    const respuesta = await api.put('/auth/me', datos);
+    return { ok: true, usuario: guardarSesion(respuesta.data) };
+  } catch (error) {
+    return errorDeApi(error, 'No se pudo actualizar tu perfil.');
+  }
+}
+
+// POST /api/auth/renovar: pide un token nuevo mientras la sesión sigue vigente.
+// Así la sesión no se corta a los 15 minutos si la persona sigue usando el sitio.
+export async function renovarToken() {
+  try {
+    const respuesta = await api.post('/auth/renovar');
+    localStorage.setItem(CLAVE_TOKEN, respuesta.data.token);
+    return { ok: true, usuario: guardarSesion(respuesta.data.usuario) };
+  } catch (error) {
+    return errorDeApi(error, 'No se pudo renovar la sesión.');
+  }
+}
+
 // ---------- Sesión ----------
 
 // Guarda en la sesión solo los datos necesarios (sin contraseña).
 function guardarSesion(usuario) {
   const { id, nombre, apellidos, correo, rol, run, telefono } = usuario;
-  const sesion = { id, nombre, apellidos, correo, rol, run, telefono };
+  const nutricionistaId = usuario.nutricionista_id ?? usuario.nutricionistaId ?? null;
+  const sesion = { id, nombre, apellidos, correo, rol, run, telefono, nutricionistaId };
   guardar(CLAVE_SESION, sesion);
   return sesion;
 }
@@ -179,6 +235,13 @@ export function cerrarSesion() {
 export function obtenerSesion() {
   if (!localStorage.getItem(CLAVE_TOKEN)) return null;
   return leer(CLAVE_SESION, null);
+}
+
+// Nombres de los roles para mostrar en pantalla. En la base el paciente se guarda como "cliente".
+export const NOMBRES_ROL = { admin: 'Administrador', cliente: 'Paciente', nutricionista: 'Nutricionista' };
+
+export function nombreRol(rol) {
+  return NOMBRES_ROL[rol] ?? rol;
 }
 
 // true si el usuario tiene rol admin.
