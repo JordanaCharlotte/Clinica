@@ -24,3 +24,7 @@ dist-ssr
 *.sw?
 
 .env
+
+# Variables del despliegue y reporte de cobertura (no se suben)
+.env.production
+coverage/
