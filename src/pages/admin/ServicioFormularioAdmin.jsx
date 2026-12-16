@@ -89,22 +89,6 @@ function ServicioFormularioAdmin() {
         }
     }
 
-        try {
-            if (editando) {
-                await actualizarServicio(Number(id), datos)
-            } else {
-                await crearServicio(datos)
-            }
-
-            navigate('/admin/catalogo')
-        } catch (error) {
-            console.error('Error al guardar el servicio:', error)
-            setError(
-                error.response?.data?.error ??
-                    'No se pudo guardar el servicio.',
-            )
-        }
-    }
 
     if (cargando) {
         return <p>Cargando servicio...</p>
@@ -240,6 +224,6 @@ function ServicioFormularioAdmin() {
             </form>
         </>
     );
-}
 
+}
 export default ServicioFormularioAdmin;
