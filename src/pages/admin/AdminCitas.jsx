@@ -1,7 +1,11 @@
 import { useState } from 'react'
 import { Button, Table } from 'react-bootstrap'
 import { useNavigate } from 'react-router-dom'
-import {obtenerCitas, modificarCita, reprogramarCita,} from '../../services/citaService'
+import {
+    obtenerCitas,
+    cambiarEstadoCita,
+    reprogramarCita,
+} from '../../services/citaService'
 import EtiquetaEstadoCita from '../../components/atoms/EtiquetaEstadoCita'
 
 function AdminCitas() {
@@ -12,7 +16,7 @@ function AdminCitas() {
 
 
     function cambiarEstado(id, estado) {
-        modificarCita(id, { estado })
+        cambiarEstadoCita(id, estado )
         setCitas(obtenerCitas())
         
     }

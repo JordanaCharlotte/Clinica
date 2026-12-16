@@ -9,7 +9,7 @@ import { CampoFormulario } from '../components/molecules/CampoFormulario';
 import Boton from '../components/atoms/Boton';
 import { useCita } from '../context/CitaContext';
 import { useAuth } from '../context/AuthContext';
-import { citasDeUsuario, guardarCita } from '../services/citaService';
+import { guardarCita } from '../services/citaService';
 import { listarServicios } from '../services/servicioService';
 import { listarNutricionistas } from '../services/nutricionistaService';
 import { validarTeleconsulta } from '../utils/reglasCita';
