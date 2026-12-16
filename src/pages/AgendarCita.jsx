@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
 import { Alert, Button, Table } from 'react-bootstrap'
 import { useNavigate } from 'react-router-dom'
-import { obtenerCitas, cambiarEstadoCita, reprogramarCita, } from '../../services/citaService'
-import EtiquetaEstadoCita from '../../components/atoms/EtiquetaEstadoCita'
+import { obtenerCitas, cambiarEstadoCita, reprogramarCita, } from '../services/citaService'
+import EtiquetaEstadoCita from '../components/atoms/EtiquetaEstadoCita'
 
 function AdminCitas() {
     const navigate = useNavigate()
