@@ -4,7 +4,7 @@ import {
     crearServicio,
     obtenerServicio,
     actualizarServicio,
-} from '../../services/servicioService'
+} from '../../services/servicioService';
 
 function ServicioFormularioAdmin() {
     const navigate = useNavigate()
@@ -50,13 +50,13 @@ function ServicioFormularioAdmin() {
         setError('')
 
         if (!nombre.trim()) {
-            setError('El nombre es obligatorio.')
-            return
+            setError('El nombre es obligatorio.');
+            return;
         }
 
         if (!categoria.trim()) {
-            setError('La categoría es obligatoria.')
-            return
+            setError('La categoría es obligatoria.');
+            return;
         }
 
         if (precio === '' || Number(precio) < 0) {
@@ -70,7 +70,24 @@ function ServicioFormularioAdmin() {
             categoria: categoria.trim(),
             precio: Number(precio),
             disponibilidad,
+        };
+
+        try {
+            if (editando) {
+                await actualizarServicio(Number(id), datos);
+            } else {
+                await crearServicio(datos);
+            }
+
+            navigate('/admin/catalogo');
+        } catch (error) {
+            console.error('Error al guardar el servicio:', error);
+            setError(
+                error.response?.data?.error ??
+                    'No se pudo guardar el servicio.',
+            );
         }
+    }
 
         try {
             if (editando) {
@@ -106,7 +123,7 @@ function ServicioFormularioAdmin() {
                     Volver al catálogo
                 </button>
             </>
-        )
+        );
     }
 
     return (
@@ -222,7 +239,7 @@ function ServicioFormularioAdmin() {
                 </div>
             </form>
         </>
-    )
+    );
 }
 
-export default ServicioFormularioAdmin
+export default ServicioFormularioAdmin;
