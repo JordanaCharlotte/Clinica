@@ -1,24 +1,6 @@
 import { api } from './api';
 
-const CLAVE = 'citas'
 const CLAVE_EN_CURSO = 'citaEnCurso'
-
-function leer() {
-  const guardado = localStorage.getItem(CLAVE)
-
-
-  if (guardado === null) {
-    return []
-  }
-
-
-  return JSON.parse(guardado)
-}
-
-
-function guardar(lista) {
-  localStorage.setItem(CLAVE, JSON.stringify(lista))
-}
 
 
 export async function obtenerCitas() {
@@ -46,22 +28,32 @@ export async function guardarCita(cita) {
 }
 
 
-export function citasDeUsuario(correo) {
-  return leer().filter((c) => c.correo.toLowerCase() === correo.toLowerCase())
+export async function cancelarCita(id) {
+  const respuesta = await api.delete('/citas/' + id)
+  return respuesta.data
 }
 
-export function modificarCita(id, cambios) {
-  const lista = leer().map((c) => (c.id === id ? { ...c, ...cambios } : c))
-  guardar(lista)
-  return lista.find((c) => c.id === id) ?? null
+export async function reprogramarCita(id, fecha, hora) {
+  const respuesta = await api.patch(
+    '/citas/' + id + '/reprogramar',
+    {
+      fecha,
+      hora,
+    },
+  )
+
+  return respuesta.data
 }
 
-export function reprogramarCita(id, fecha, hora) {
-    return modificarCita(id, {
-        fecha,
-        hora,
-        estado: 'reprogramada'
-    })
+export async function cambiarEstadoCita(id, estado) {
+  const respuesta = await api.patch(
+    '/citas/' + id + '/estado',
+    {
+      estado,
+    },
+  )
+
+  return respuesta.data
 }
 
 export function obtenerCitaEnCurso() {

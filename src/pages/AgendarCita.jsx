@@ -1,133 +1,210 @@
-import { useEffect, useState } from 'react';
-import Container from 'react-bootstrap/Container';
-import Alert from 'react-bootstrap/Alert';
-import Spinner from 'react-bootstrap/Spinner';
-import { useLocation, useNavigate } from 'react-router-dom';
-import { PlantillaPublica } from '../components/templates/PlantillaPublica';
-import FormularioAgendarCita from '../components/organisms/FormularioAgendarCita';
-import { useCita } from '../context/CitaContext';
-import { listarServicios } from '../services/servicioService';
-import { listarNutricionistas } from '../services/nutricionistaService';
+import { useEffect, useState } from 'react'
+import { Alert, Button, Table } from 'react-bootstrap'
+import { useNavigate } from 'react-router-dom'
+import { obtenerCitas, cambiarEstadoCita, reprogramarCita, } from '../../services/citaService'
+import EtiquetaEstadoCita from '../../components/atoms/EtiquetaEstadoCita'
 
-const horasDisponibles = [
-    '09:00',
-    '10:00',
-    '11:00',
-    '12:00',
-    '15:00',
-    '16:00',
-    '17:00',
-];
+function AdminCitas() {
+    const navigate = useNavigate()
+    const [citas, setCitas] = useState([])
+    const [fechaNueva, setFechaNueva] = useState('')
+    const [horaNueva, setHoraNueva] = useState('')
+    const [cargando, setCargando] = useState(true)
+    const [error, setError] = useState('')
+    const [mensaje, setMensaje] = useState('')
 
-function AgendarCita() {
-    const navigate = useNavigate();
-    const location = useLocation();
-    const { citaEnCurso, actualizarCita } = useCita();
+    async function cargarCitas() {
+        try {
+            setCargando(true)
+            setError('')
 
-    const [servicios, setServicios] = useState([]);
-    const [nutricionistas, setNutricionistas] = useState([]);
-    const [cargando, setCargando] = useState(true);
-    const [error, setError] = useState('');
+            const datos = await obtenerCitas()
+
+            if (Array.isArray(datos)) {
+                setCitas(datos)
+            } else if (datos && Array.isArray(datos.citas)) {
+                setCitas(datos.citas)
+            } else {
+                setCitas([])
+            }
+        } catch (error) {
+            console.error(error)
+            setError('No se pudieron cargar las citas.')
+        } finally {
+            setCargando(false)
+        }
+    }
 
     useEffect(() => {
-        async function cargarCatalogos() {
-            try {
-                setCargando(true);
-                setError('');
+        cargarCitas()
+    }, [])
 
-                const [serviciosApi, nutricionistasApi] =
-                    await Promise.all([
-                        listarServicios(),
-                        listarNutricionistas(),
-                    ]);
+    async function cambiarEstado(id, estado) {
+        try {
+            setError('')
+            setMensaje('')
 
-                setServicios(
-                    Array.isArray(serviciosApi) ? serviciosApi : [],
-                );
+            await cambiarEstadoCita(id, estado)
 
-                setNutricionistas(
-                    Array.isArray(nutricionistasApi)
-                        ? nutricionistasApi
-                        : [],
-                );
-            } catch (error) {
-                console.error('Error al cargar los catálogos:', error);
-                setError(
-                    'No se pudieron cargar los servicios y nutricionistas.',
-                );
-            } finally {
-                setCargando(false);
-            }
+            setMensaje('El estado de la cita fue actualizado.')
+            await cargarCitas()
+        } catch (error) {
+            console.error(error)
+            setError(
+                error.response?.data?.error ||
+                    'No se pudo cambiar el estado de la cita.',
+            )
+        }
+    }
+
+    async function cambiarFechaHora(id) {
+        if (!fechaNueva || !horaNueva) {
+            setError('Debes seleccionar una fecha y una hora.')
+            return
         }
 
-        cargarCatalogos();
-    }, []);
+        try {
+            setError('')
+            setMensaje('')
 
-    const datosIniciales = {
-        ...(citaEnCurso ?? {}),
-        ...(location.state ?? {}),
-    };
+            await reprogramarCita(id, fechaNueva, horaNueva)
 
-    function continuar(datos) {
-        const servicio = servicios.find(
-            (item) =>
-                String(item.id) === String(datos.servicioId),
-        );
-
-        const nutricionista = nutricionistas.find(
-            (item) =>
-                String(item.id) === String(datos.nutricionistaId),
-        );
-
-        actualizarCita({
-            ...datos,
-            servicioId: servicio?.id ?? datos.servicioId,
-            nutricionistaId:
-                nutricionista?.id ?? datos.nutricionistaId,
-        });
-
-        navigate('/confirmacion');
-    }
-
-    if (cargando) {
-        return (
-            <PlantillaPublica>
-                <Container className="mt-5 text-center">
-                    <Spinner animation="border" />
-                    <p className="mt-2">
-                        Cargando servicios y nutricionistas...
-                    </p>
-                </Container>
-            </PlantillaPublica>
-        );
-    }
-
-    if (error) {
-        return (
-            <PlantillaPublica>
-                <Container className="mt-5">
-                    <Alert variant="danger">{error}</Alert>
-                </Container>
-            </PlantillaPublica>
-        );
+            setMensaje('La cita fue reprogramada correctamente.')
+            setFechaNueva('')
+            setHoraNueva('')
+            await cargarCitas()
+        } catch (error) {
+            console.error(error)
+            setError(
+                error.response?.data?.error ||
+                    'No se pudo reprogramar la cita.',
+            )
+        }
     }
 
     return (
-        <PlantillaPublica>
-            <Container
-                className="mt-5 mb-5"
-                style={{ maxWidth: 600 }}
-            >
-                <FormularioAgendarCita
-                    servicios={servicios}
-                    nutricionistas={nutricionistas}
-                    horas={horasDisponibles}
-                    inicial={datosIniciales}
-                    onEnviar={continuar}
-                />
-            </Container>
-        </PlantillaPublica>
-    );
+        <>
+            <h1 className="h3 mb-4">Solicitudes de citas</h1>
+
+            {mensaje && <Alert variant="success">{mensaje}</Alert>}
+
+            {error && <Alert variant="danger">{error}</Alert>}
+
+            {cargando ? (
+                <p>Cargando citas...</p>
+            ) : citas.length === 0 ? (
+                <p>No hay solicitudes registradas.</p>
+            ) : (
+                <Table striped bordered responsive>
+                    <thead>
+                        <tr>
+                            <th>Número</th>
+                            <th>Paciente</th>
+                            <th>Fecha</th>
+                            <th>Hora</th>
+                            <th>Estado</th>
+                            <th>Acciones</th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+                        {citas.map((cita) => (
+                            <tr key={cita.id}>
+                                <td>{cita.id}</td>
+                                <td>
+                                    {cita.nombre ||
+                                        cita.usuario ||
+                                        'Paciente no informado'}
+                                </td>
+                                <td>{cita.fecha}</td>
+                                <td>{cita.hora}</td>
+                                <td>
+                                    <EtiquetaEstadoCita
+                                        estado={cita.estado}
+                                    />
+                                </td>
+                                <td>
+                                    <Button
+                                        size="sm"
+                                        className="me-2"
+                                        onClick={() =>
+                                            cambiarEstado(
+                                                cita.id,
+                                                'confirmada',
+                                            )
+                                        }
+                                    >
+                                        Confirmar
+                                    </Button>
+
+                                    <Button
+                                        size="sm"
+                                        variant="warning"
+                                        className="me-2"
+                                        onClick={() =>
+                                            navigate(
+                                                '/admin/comprobante/' +
+                                                    cita.id,
+                                            )
+                                        }
+                                    >
+                                        Ver comprobante
+                                    </Button>
+
+                                    <Button
+                                        size="sm"
+                                        variant="danger"
+                                        onClick={() =>
+                                            cambiarEstado(
+                                                cita.id,
+                                                'cancelada',
+                                            )
+                                        }
+                                    >
+                                        Cancelar
+                                    </Button>
+
+                                    <div className="mt-2">
+                                        <input
+                                            type="date"
+                                            className="form-control form-control-sm mb-1"
+                                            value={fechaNueva}
+                                            onChange={(e) =>
+                                                setFechaNueva(
+                                                    e.target.value,
+                                                )
+                                            }
+                                        />
+
+                                        <input
+                                            type="time"
+                                            className="form-control form-control-sm mb-1"
+                                            value={horaNueva}
+                                            onChange={(e) =>
+                                                setHoraNueva(
+                                                    e.target.value,
+                                                )
+                                            }
+                                        />
+
+                                        <Button
+                                            size="sm"
+                                            variant="secondary"
+                                            onClick={() =>
+                                                cambiarFechaHora(cita.id)
+                                            }
+                                        >
+                                            Reprogramar
+                                        </Button>
+                                    </div>
+                                </td>
+                            </tr>
+                        ))}
+                    </tbody>
+                </Table>
+            )}
+        </>
+    )
 }
 
-export default AgendarCita;
+export default AdminCitas
