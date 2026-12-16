@@ -78,9 +78,7 @@ function CatalogoAdmin() {
                                             type="button"
                                             className="btn btn-sm btn-outline-danger"
                                             onClick={() =>
-                                                eliminarServicio(
-                                                    servicio.id,
-                                                )
+                                                eliminarServicio(servicio.id)
                                             }
                                         >
                                             Eliminar
