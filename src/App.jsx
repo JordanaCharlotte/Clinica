@@ -39,6 +39,9 @@ import UsuarioDetalle from './pages/admin/UsuarioDetalle';
 import Reportes from './pages/admin/Reportes';
 import Perfil from './pages/admin/Perfil';
 import MiPerfil from './pages/MiPerfil';
+import MiProgreso from './pages/MiProgreso';
+import MisPacientes from './pages/MisPacientes';
+import FichaPaciente from './pages/FichaPaciente';
 import MensajesAdmin from './pages/admin/MensajesAdmin';
 
 
@@ -59,6 +62,14 @@ function App() {
           {/* Perfil propio: cualquier persona con sesión iniciada */}
           <Route element={<RutaProtegida />}>
             <Route path="/perfil" element={<MiPerfil />} />
+          </Route>
+          {/* Datos clínicos: el paciente ve su progreso y el nutricionista, las fichas de sus pacientes */}
+          <Route element={<RutaProtegida rol="cliente" />}>
+            <Route path="/mi-progreso" element={<MiProgreso />} />
+          </Route>
+          <Route element={<RutaProtegida rol="nutricionista" />}>
+            <Route path="/pacientes" element={<MisPacientes />} />
+            <Route path="/pacientes/:id" element={<FichaPaciente />} />
           </Route>
           <Route path="/mis-citas" element={<MisCitas />} />
           <Route path="*" element={<NoEncontrada />} />

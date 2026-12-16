@@ -4,7 +4,7 @@ import { useAuth } from '../../context/AuthContext';
 // Parte derecha del Navbar: botones de sesión.
 // Se inserta dentro del Navbar existente: <NavbarSesion />
 export default function NavbarSesion() {
-  const { usuario, esAdmin, logout } = useAuth();
+  const { usuario, esAdmin, esNutricionista, logout } = useAuth();
   const navigate = useNavigate();
 
   // Cierra sesión y vuelve al inicio.
@@ -35,9 +35,21 @@ export default function NavbarSesion() {
           Panel admin
         </Link>
       ) : (
-        <Link to="/perfil" className="btn btn-outline-light btn-sm">
-          Mi perfil
-        </Link>
+        <>
+          {/* Datos clínicos según el rol */}
+          {esNutricionista ? (
+            <Link to="/pacientes" className="btn btn-outline-light btn-sm">
+              Mis pacientes
+            </Link>
+          ) : (
+            <Link to="/mi-progreso" className="btn btn-outline-light btn-sm">
+              Mi progreso
+            </Link>
+          )}
+          <Link to="/perfil" className="btn btn-outline-light btn-sm">
+            Mi perfil
+          </Link>
+        </>
       )}
       <button type="button" className="btn btn-outline-light btn-sm" onClick={salir}>
         Cerrar sesión
