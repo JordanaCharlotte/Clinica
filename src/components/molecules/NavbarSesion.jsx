@@ -42,9 +42,14 @@ export default function NavbarSesion() {
               Mis pacientes
             </Link>
           ) : (
-            <Link to="/mi-progreso" className="btn btn-outline-light btn-sm">
-              Mi progreso
-            </Link>
+            <>
+              <Link to="/mis-citas" className="btn btn-outline-light btn-sm">
+                Mis citas
+              </Link>
+              <Link to="/mi-progreso" className="btn btn-outline-light btn-sm">
+                Mi progreso
+              </Link>
+            </>
           )}
           <Link to="/perfil" className="btn btn-outline-light btn-sm">
             Mi perfil
