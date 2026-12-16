@@ -1,61 +1,59 @@
-const CLAVE = 'citas'
+import { api } from './api';
+
 const CLAVE_EN_CURSO = 'citaEnCurso'
 
-function leer() {
-  const guardado = localStorage.getItem(CLAVE)
 
-
-  if (guardado === null) {
-    return []
-  }
-
-
-  return JSON.parse(guardado)
+export async function obtenerCitas() {
+  const respuesta = await api.get('/citas');
+  return respuesta.data;
 }
 
 
-function guardar(lista) {
-  localStorage.setItem(CLAVE, JSON.stringify(lista))
+export async function obtenerCita(id) {
+  const respuesta = await api.get('/citas/' + id);
+  return respuesta.data;
 }
 
 
-export function obtenerCitas() {
-  return leer()
+export async function guardarCita(cita) {
+  const datos = {
+    servicioId: Number(cita.servicioId),
+    nutricionistaId: cita.nutricionistaId,
+    fecha: cita.fecha,
+    hora: cita.hora,
+  };
+
+  const respuesta = await api.post('/citas', datos);
+  return respuesta.data;
 }
 
 
-export function obtenerCita(id) {
-  return leer().find((c) => c.id === id) ?? null
+export async function cancelarCita(id) {
+  const respuesta = await api.delete('/citas/' + id)
+  return respuesta.data
 }
 
+export async function reprogramarCita(id, fecha, hora) {
+  const respuesta = await api.patch(
+    '/citas/' + id + '/reprogramar',
+    {
+      fecha,
+      hora,
+    },
+  )
 
-export function guardarCita(cita) {
-  const lista = leer()
-
-  const nuevoId = Math.max(0, ...lista.map((c) => c.id)) + 1
-
-  const nueva = { ...cita, id: nuevoId, estado: 'pendiente' }
-  guardar([...lista, nueva])
-  return nueva
+  return respuesta.data
 }
 
+export async function cambiarEstadoCita(id, estado) {
+  const respuesta = await api.patch(
+    '/citas/' + id + '/estado',
+    {
+      estado,
+    },
+  )
 
-export function citasDeUsuario(correo) {
-  return leer().filter((c) => c.correo.toLowerCase() === correo.toLowerCase())
-}
-
-export function modificarCita(id, cambios) {
-  const lista = leer().map((c) => (c.id === id ? { ...c, ...cambios } : c))
-  guardar(lista)
-  return lista.find((c) => c.id === id) ?? null
-}
-
-export function reprogramarCita(id, fecha, hora) {
-    return modificarCita(id, {
-        fecha,
-        hora,
-        estado: 'reprogramada'
-    })
+  return respuesta.data
 }
 
 export function obtenerCitaEnCurso() {

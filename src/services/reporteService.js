@@ -1,7 +1,6 @@
-// Cálculos del Dashboard y de Reportes. Funciones puras: reciben las listas
-// y devuelven números o filas listas para mostrar.
-
-import { campo } from './fuentesDatos';
+// Reportes del panel admin. Los números se calculan en el backend con consultas SQL
+// sobre la base de datos real (GET /api/reportes/...). Aquí solo se piden y se dan formato.
+import { api } from './api';
 
 // Muestra un número como peso chileno: 35000 -> $35.000
 export function formatearCLP(monto) {
@@ -10,62 +9,37 @@ export function formatearCLP(monto) {
   );
 }
 
-// Cuenta elementos por una clave y devuelve [{ etiqueta, cantidad, porcentaje }] de mayor a menor.
-export function contarPor(lista, obtenerClave) {
-  const conteo = new Map();
-  for (const item of lista) {
-    const clave = obtenerClave(item);
-    conteo.set(clave, (conteo.get(clave) ?? 0) + 1);
+// Convierte un error de axios en un mensaje para mostrar en pantalla.
+function mensajeDeError(error) {
+  if (!error?.response) return 'No fue posible conectar con el backend.';
+  const datos = error.response.data ?? {};
+  if (datos.errores) return Object.values(datos.errores)[0];
+  return datos.error ?? 'No se pudo cargar el reporte.';
+}
+
+// GET /api/reportes/resumen: totales del Dashboard y últimas solicitudes.
+export async function obtenerResumen() {
+  try {
+    const respuesta = await api.get('/reportes/resumen');
+    return { ok: true, datos: respuesta.data };
+  } catch (error) {
+    return { ok: false, error: mensajeDeError(error) };
   }
-  const total = lista.length || 1;
-  return [...conteo.entries()]
-    .map(([etiqueta, cantidad]) => ({ etiqueta: String(etiqueta), cantidad, porcentaje: Math.round((cantidad / total) * 100) }))
-    .sort((a, b) => b.cantidad - a.cantidad);
 }
 
-// Citas canceladas o rechazadas no suman ingresos.
-const ESTADOS_SIN_INGRESO = ['cancelada', 'rechazada', 'anulada'];
-
-// Suma el total de todas las citas que no están canceladas.
-export function ingresosTotales(citas) {
-  return citas
-    .filter((c) => !ESTADOS_SIN_INGRESO.includes(campo.estadoCita(c)))
-    .reduce((suma, c) => suma + campo.totalCita(c), 0);
+// Quita los filtros vacíos para no mandar "?desde=&hasta=" al backend.
+export function limpiarFiltros(filtros = {}) {
+  return Object.fromEntries(Object.entries(filtros).filter(([, valor]) => valor));
 }
 
-// Suma los ingresos agrupados (por servicio, por nutricionista, etc.).
-export function ingresosPor(citas, obtenerClave) {
-  const montos = new Map();
-  for (const c of citas) {
-    if (ESTADOS_SIN_INGRESO.includes(campo.estadoCita(c))) continue;
-    const clave = obtenerClave(c);
-    montos.set(clave, (montos.get(clave) ?? 0) + campo.totalCita(c));
+// GET /api/reportes/citas?desde=&hasta=&nutricionistaId=
+export async function obtenerReporteCitas(filtros = {}) {
+  try {
+    const respuesta = await api.get('/reportes/citas', { params: limpiarFiltros(filtros) });
+    return { ok: true, datos: respuesta.data };
+  } catch (error) {
+    return { ok: false, error: mensajeDeError(error) };
   }
-  return [...montos.entries()]
-    .map(([etiqueta, monto]) => ({ etiqueta: String(etiqueta), monto }))
-    .sort((a, b) => b.monto - a.monto);
-}
-
-// Calcula los números de las tarjetas del Dashboard.
-export function resumenDashboard({ usuarios = [], servicios = [], citas = [], nutricionistas = [] }) {
-  const pendientes = citas.filter((c) => ['pendiente', 'en curso', 'solicitada'].includes(campo.estadoCita(c))).length;
-  return {
-    totalUsuarios: usuarios.length,
-    totalClientes: usuarios.filter((u) => u.rol === 'cliente').length,
-    totalAdmins: usuarios.filter((u) => u.rol === 'admin').length,
-    totalServicios: servicios.length,
-    totalNutricionistas: nutricionistas.length,
-    totalCitas: citas.length,
-    citasPendientes: pendientes,
-    ingresos: ingresosTotales(citas),
-  };
-}
-
-// Ordena las citas de la más nueva a la más antigua y toma las primeras.
-export function ultimasCitas(citas, cantidad = 5) {
-  return [...citas]
-    .sort((a, b) => String(campo.fechaCita(b)).localeCompare(String(campo.fechaCita(a))))
-    .slice(0, cantidad);
 }
 
 // Convierte filas [{...}] a CSV (separador ; para que Excel en español lo abra bien).

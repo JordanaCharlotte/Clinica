@@ -13,6 +13,7 @@ const ENLACES = [
   { to: '/admin/historial', texto: 'Historial' },
   { to: '/admin/usuarios', texto: 'Usuarios' },
   { to: '/admin/reportes', texto: 'Reportes' },
+  { to: '/admin/mensajes', texto: 'Mensajes' },
   { to: '/admin/perfil', texto: 'Mi perfil' },
 ];
 

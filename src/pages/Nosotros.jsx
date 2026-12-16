@@ -1,5 +1,5 @@
 // Página /nosotros: quiénes somos, valores y equipo de nutricionistas.
-import { campo, obtenerNutricionistas } from '../services/fuentesDatos';
+import { campo, useDatosPublicos } from '../services/fuentesDatos';
 
 // Valores de la clínica que se muestran en tarjetas.
 const VALORES = [
@@ -19,7 +19,8 @@ function iniciales(nombre) {
 }
 
 export default function Nosotros() {
-  const equipo = obtenerNutricionistas();
+  // Equipo desde el backend (GET /api/nutricionistas).
+  const { nutricionistas: equipo } = useDatosPublicos();
 
   return (
     <>

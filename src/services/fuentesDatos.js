@@ -1,60 +1,29 @@
-// Adaptador: único lugar donde el Dashboard, Reportes, Home y Nosotros leen
-// datos que crearon Davis (servicios) y Vicente (nutricionistas y citas).
-// Se importa todo el módulo (import * as) para no depender del nombre exacto
-// de cada export. Si algo no aparece, ajustar SOLO este archivo.
+// Datos públicos para Inicio y Nosotros: servicios y nutricionistas desde la API REST
+// (GET /api/servicios y GET /api/nutricionistas). Ya no se usan arreglos fijos.
+import { useEffect, useState } from 'react';
+import { listarServicios } from './servicioService';
+import { listarNutricionistas } from './nutricionistaService';
 
-import * as moduloServicios from '../data/servicios';
-import * as moduloNutricionistas from '../data/nutricionistas';
-import * as moduloCitas from './citaService';
-
-// Primer arreglo exportado por un módulo (default o con nombre).
-function primerArreglo(modulo) {
-  if (Array.isArray(modulo?.default)) return modulo.default;
-  const arreglo = Object.values(modulo ?? {}).find(Array.isArray);
-  return arreglo ?? [];
+// Hook: devuelve { servicios, nutricionistas, cargando }. Si el backend no responde, quedan vacíos.
+export function useDatosPublicos() {
+  const [datos, setDatos] = useState({ servicios: [], nutricionistas: [], cargando: true });
+  useEffect(() => {
+    let vigente = true;
+    Promise.allSettled([listarServicios(), listarNutricionistas()]).then(([servicios, nutricionistas]) => {
+      if (!vigente) return;
+      setDatos({
+        servicios: servicios.status === 'fulfilled' && Array.isArray(servicios.value) ? servicios.value : [],
+        nutricionistas:
+          nutricionistas.status === 'fulfilled' && Array.isArray(nutricionistas.value) ? nutricionistas.value : [],
+        cargando: false,
+      });
+    });
+    return () => {
+      vigente = false;
+    };
+  }, []);
+  return datos;
 }
-
-// Servicios del catálogo de Davis.
-export function obtenerServicios() {
-  return primerArreglo(moduloServicios);
-}
-
-// Nutricionistas de Vicente.
-export function obtenerNutricionistas() {
-  return primerArreglo(moduloNutricionistas);
-}
-
-// Las citas pueden venir de una función del citaService o de localStorage.
-const NOMBRES_LISTAR = /^(listar|obtener|get)(Citas|Solicitudes|Todas|Todos|All)?$|^(listarCitas|obtenerCitas|obtenerSolicitudes|listarSolicitudes)$/i;
-
-// Busca en citaService una función como obtenerCitas() que devuelva la lista.
-export function obtenerCitas() {
-  for (const [nombre, fn] of Object.entries(moduloCitas)) {
-    if (typeof fn === 'function' && NOMBRES_LISTAR.test(nombre) && fn.length === 0) {
-      try {
-        const resultado = fn();
-        if (Array.isArray(resultado)) return resultado;
-      } catch {
-        // seguir buscando
-      }
-    }
-  }
-  // Respaldo: cualquier clave de localStorage que tenga "cita" o "solicitud".
-  try {
-    for (let i = 0; i < localStorage.length; i++) {
-      const clave = localStorage.key(i);
-      if (/cita|solicitud/i.test(clave)) {
-        const datos = JSON.parse(localStorage.getItem(clave));
-        if (Array.isArray(datos)) return datos;
-      }
-    }
-  } catch {
-    // sin datos
-  }
-  return [];
-}
-
-// ---- Lectura tolerante de campos (cada uno pudo nombrarlos distinto) ----
 
 // Funciones para leer cada dato aunque esté con otro nombre
 // (ej: precio o valor, nombre o titulo). Si no existe, se muestra un texto por defecto.

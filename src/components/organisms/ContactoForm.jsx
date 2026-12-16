@@ -7,28 +7,40 @@ import useFormulario from '../../hooks/useFormulario';
 import { ASUNTOS_CONTACTO, MAX_MENSAJE, sugerirCorreo, validarContacto } from '../../utils/validaciones';
 
 // onEnviar(datos) se recibe por props: la página decide qué hacer con el mensaje.
+// Debe devolver { ok, error, campo } (por ejemplo, la respuesta del backend).
 export default function ContactoForm({ onEnviar }) {
   const { usuario } = useAuth();
   const [enviado, setEnviado] = useState(false);
+  const [errorEnvio, setErrorEnvio] = useState(null);
+  const [enviando, setEnviando] = useState(false);
   const inicial = {
     nombre: usuario ? `${usuario.nombre}` : '',
     correo: usuario?.correo ?? '',
     asunto: '',
     mensaje: '',
   };
-  const { valores, setValores, errores, manejarCambio, manejarBlur, validarTodo, reiniciar } = useFormulario(
+  const { valores, setValores, errores, setErrores, manejarCambio, manejarBlur, validarTodo, reiniciar } = useFormulario(
     inicial,
     validarContacto,
   );
   const sugerencia = sugerirCorreo(valores.correo);
   const caracteres = valores.mensaje.length;
 
-  // Si está todo bien, entrega los datos a la página, muestra el aviso y limpia el formulario.
-  function manejarEnvio(evento) {
+  // Si está todo bien, envía el mensaje. Solo muestra el aviso de éxito si el backend lo guardó;
+  // si responde un error, lo muestra y marca el campo que falló.
+  async function manejarEnvio(evento) {
     evento.preventDefault();
     setEnviado(false);
+    setErrorEnvio(null);
     if (!validarTodo()) return;
-    onEnviar?.({ ...valores, mensaje: valores.mensaje.trim() });
+    setEnviando(true);
+    const resultado = (await onEnviar?.({ ...valores, mensaje: valores.mensaje.trim() })) ?? { ok: true };
+    setEnviando(false);
+    if (!resultado.ok) {
+      setErrorEnvio(resultado.error);
+      if (resultado.campo) setErrores({ ...errores, [resultado.campo]: resultado.error });
+      return;
+    }
     setEnviado(true);
     reiniciar(inicial);
   }
@@ -38,6 +50,11 @@ export default function ContactoForm({ onEnviar }) {
       {enviado && (
         <Alerta tipo="success" onCerrar={() => setEnviado(false)}>
           Recibimos tu mensaje. Te responderemos al correo indicado en un máximo de 48 horas hábiles.
+        </Alerta>
+      )}
+      {errorEnvio && (
+        <Alerta tipo="danger" onCerrar={() => setErrorEnvio(null)}>
+          {errorEnvio}
         </Alerta>
       )}
       <div className="row g-0 g-md-3">
@@ -57,8 +74,8 @@ export default function ContactoForm({ onEnviar }) {
       <CampoFormulario id="contacto-mensaje" name="mensaje" type="textarea" label="Mensaje" value={valores.mensaje}
         onChange={manejarCambio} onBlur={manejarBlur} error={errores.mensaje} maxLength={MAX_MENSAJE}
         ayuda={`${caracteres}/${MAX_MENSAJE} caracteres (mínimo 10).`} required />
-      <button type="submit" className="btn btn-primary">
-        Enviar mensaje
+      <button type="submit" className="btn btn-primary" disabled={enviando}>
+        {enviando ? 'Enviando...' : 'Enviar mensaje'}
       </button>
     </form>
   );
