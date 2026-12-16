@@ -240,6 +240,5 @@ function ServicioFormularioAdmin() {
             </form>
         </>
     );
-}
 
 export default ServicioFormularioAdmin;
