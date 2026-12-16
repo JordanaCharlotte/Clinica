@@ -71,7 +71,6 @@ function App() {
             <Route path="/pacientes" element={<MisPacientes />} />
             <Route path="/pacientes/:id" element={<FichaPaciente />} />
           </Route>
-          <Route path="/mis-citas" element={<MisCitas />} />
           <Route path="*" element={<NoEncontrada />} />
           
         </Route>
