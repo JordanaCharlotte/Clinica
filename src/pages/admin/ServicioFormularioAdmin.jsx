@@ -1,8 +1,8 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import {
     crearServicio,
-    listarServicios,
+    obtenerServicio,
     actualizarServicio,
 } from '../../services/servicioService'
 
@@ -11,31 +11,43 @@ function ServicioFormularioAdmin() {
     const { id } = useParams()
     const editando = Boolean(id)
 
-    const servicioExistente = editando
-        ? listarServicios().find(
-              (servicio) => String(servicio.id) === String(id)
-          )
-        : null
-
-    const [nombre, setNombre] = useState(
-        servicioExistente?.nombre ?? ''
-    )
-    const [descripcion, setDescripcion] = useState(
-        servicioExistente?.descripcion ?? ''
-    )
-    const [categoria, setCategoria] = useState(
-        servicioExistente?.categoria ?? ''
-    )
-    const [precio, setPrecio] = useState(
-        servicioExistente?.precio ?? ''
-    )
-    const [disponibilidad, setDisponibilidad] = useState(
-        servicioExistente?.disponibilidad ?? true
-    )
+    const [cargando, setCargando] = useState(editando)
+    const [servicioExiste, setServicioExiste] = useState(true)
+    const [nombre, setNombre] = useState('')
+    const [descripcion, setDescripcion] = useState('')
+    const [categoria, setCategoria] = useState('')
+    const [precio, setPrecio] = useState('')
+    const [disponibilidad, setDisponibilidad] = useState(true)
     const [error, setError] = useState('')
 
-    function guardar(evento) {
+    useEffect(() => {
+        async function cargarServicio() {
+            if (!editando) return
+
+            try {
+                setCargando(true)
+                const servicio = await obtenerServicio(id)
+
+                setNombre(servicio.nombre ?? '')
+                setDescripcion(servicio.descripcion ?? '')
+                setCategoria(servicio.categoria ?? '')
+                setPrecio(servicio.precio ?? '')
+                setDisponibilidad(servicio.disponibilidad ?? true)
+            } catch (error) {
+                console.error('Error al cargar el servicio:', error)
+                setServicioExiste(false)
+                setError('No se pudo cargar el servicio.')
+            } finally {
+                setCargando(false)
+            }
+        }
+
+        cargarServicio()
+    }, [editando, id])
+
+    async function guardar(evento) {
         evento.preventDefault()
+        setError('')
 
         if (!nombre.trim()) {
             setError('El nombre es obligatorio.')
@@ -47,7 +59,7 @@ function ServicioFormularioAdmin() {
             return
         }
 
-        if (!precio || Number(precio) < 0) {
+        if (precio === '' || Number(precio) < 0) {
             setError('Ingresa un precio válido.')
             return
         }
@@ -60,19 +72,32 @@ function ServicioFormularioAdmin() {
             disponibilidad,
         }
 
-        if (editando) {
-            actualizarServicio(Number(id), datos)
-        } else {
-            crearServicio(datos)
-        }
+        try {
+            if (editando) {
+                await actualizarServicio(Number(id), datos)
+            } else {
+                await crearServicio(datos)
+            }
 
-        navigate('/admin/catalogo')
+            navigate('/admin/catalogo')
+        } catch (error) {
+            console.error('Error al guardar el servicio:', error)
+            setError(
+                error.response?.data?.error ??
+                    'No se pudo guardar el servicio.',
+            )
+        }
     }
 
-    if (editando && !servicioExistente) {
+    if (cargando) {
+        return <p>Cargando servicio...</p>
+    }
+
+    if (editando && !servicioExiste) {
         return (
             <>
                 <h1 className="h3 mb-4">Servicio no encontrado</h1>
+                <div className="alert alert-danger">{error}</div>
                 <button
                     type="button"
                     className="btn btn-secondary"
@@ -93,19 +118,15 @@ function ServicioFormularioAdmin() {
             <form onSubmit={guardar} className="card">
                 <div className="card-body">
                     {error && (
-                        <div className="alert alert-danger">
-                            {error}
-                        </div>
+                        <div className="alert alert-danger">{error}</div>
                     )}
 
                     <div className="mb-3">
                         <label htmlFor="nombre" className="form-label">
                             Nombre
                         </label>
-
                         <input
                             id="nombre"
-                            name="nombre"
                             type="text"
                             className="form-control"
                             value={nombre}
@@ -122,10 +143,8 @@ function ServicioFormularioAdmin() {
                         >
                             Descripción
                         </label>
-
                         <textarea
                             id="descripcion"
-                            name="descripcion"
                             className="form-control"
                             rows="4"
                             value={descripcion}
@@ -136,16 +155,11 @@ function ServicioFormularioAdmin() {
                     </div>
 
                     <div className="mb-3">
-                        <label
-                            htmlFor="categoria"
-                            className="form-label"
-                        >
+                        <label htmlFor="categoria" className="form-label">
                             Categoría
                         </label>
-
                         <input
                             id="categoria"
-                            name="categoria"
                             type="text"
                             className="form-control"
                             value={categoria}
@@ -159,10 +173,8 @@ function ServicioFormularioAdmin() {
                         <label htmlFor="precio" className="form-label">
                             Precio
                         </label>
-
                         <input
                             id="precio"
-                            name="precio"
                             type="number"
                             min="0"
                             className="form-control"
@@ -176,17 +188,15 @@ function ServicioFormularioAdmin() {
                     <div className="form-check mb-4">
                         <input
                             id="disponibilidad"
-                            name="disponibilidad"
                             type="checkbox"
                             className="form-check-input"
                             checked={disponibilidad}
                             onChange={(evento) =>
                                 setDisponibilidad(
-                                    evento.target.checked
+                                    evento.target.checked,
                                 )
                             }
                         />
-
                         <label
                             htmlFor="disponibilidad"
                             className="form-check-label"
