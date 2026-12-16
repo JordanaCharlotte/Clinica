@@ -1,55 +1,75 @@
-import { useState } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { useEffect, useState } from 'react';
+import { useNavigate, useParams } from 'react-router-dom';
 import {
     crearServicio,
-    listarServicios,
+    obtenerServicio,
     actualizarServicio,
-} from '../../services/servicioService'
+} from '../../services/servicioService';
 
 function ServicioFormularioAdmin() {
-    const navigate = useNavigate()
-    const { id } = useParams()
-    const editando = Boolean(id)
+    const navigate = useNavigate();
+    const { id } = useParams();
+    const editando = Boolean(id);
 
-    const servicioExistente = editando
-        ? listarServicios().find(
-              (servicio) => String(servicio.id) === String(id)
-          )
-        : null
+    const [cargando, setCargando] = useState(editando);
+    const [servicioExiste, setServicioExiste] = useState(true);
 
-    const [nombre, setNombre] = useState(
-        servicioExistente?.nombre ?? ''
-    )
-    const [descripcion, setDescripcion] = useState(
-        servicioExistente?.descripcion ?? ''
-    )
-    const [categoria, setCategoria] = useState(
-        servicioExistente?.categoria ?? ''
-    )
-    const [precio, setPrecio] = useState(
-        servicioExistente?.precio ?? ''
-    )
-    const [disponibilidad, setDisponibilidad] = useState(
-        servicioExistente?.disponibilidad ?? true
-    )
-    const [error, setError] = useState('')
+    const [nombre, setNombre] = useState('');
+    const [descripcion, setDescripcion] = useState('');
+    const [categoria, setCategoria] = useState('');
+    const [precio, setPrecio] = useState('');
+    const [disponibilidad, setDisponibilidad] = useState(true);
+    const [error, setError] = useState('');
 
-    function guardar(evento) {
-        evento.preventDefault()
+    useEffect(() => {
+        async function cargarServicio() {
+            if (!editando) {
+                return;
+            }
+
+            try {
+                setCargando(true);
+                const servicio = await obtenerServicio(id);
+
+                if (!servicio) {
+                    setServicioExiste(false);
+                    return;
+                }
+
+                setNombre(servicio.nombre ?? '');
+                setDescripcion(servicio.descripcion ?? '');
+                setCategoria(servicio.categoria ?? '');
+                setPrecio(servicio.precio ?? '');
+                setDisponibilidad(servicio.disponibilidad ?? true);
+            } catch (error) {
+                console.error('Error al cargar el servicio:', error);
+                setServicioExiste(false);
+                setError('No se pudo cargar el servicio.');
+            } finally {
+                setCargando(false);
+            }
+        }
+
+        cargarServicio();
+    }, [editando, id]);
+
+    async function guardar(evento) {
+        evento.preventDefault();
+        setError('');
 
         if (!nombre.trim()) {
-            setError('El nombre es obligatorio.')
-            return
+            setError('El nombre es obligatorio.');
+            return;
         }
 
         if (!categoria.trim()) {
-            setError('La categoría es obligatoria.')
-            return
+            setError('La categoría es obligatoria.');
+            return;
         }
 
         if (!precio || Number(precio) < 0) {
-            setError('Ingresa un precio válido.')
-            return
+            setError('Ingresa un precio válido.');
+            return;
         }
 
         const datos = {
@@ -58,21 +78,40 @@ function ServicioFormularioAdmin() {
             categoria: categoria.trim(),
             precio: Number(precio),
             disponibilidad,
-        }
+        };
 
-        if (editando) {
-            actualizarServicio(Number(id), datos)
-        } else {
-            crearServicio(datos)
-        }
+        try {
+            if (editando) {
+                await actualizarServicio(Number(id), datos);
+            } else {
+                await crearServicio(datos);
+            }
 
-        navigate('/admin/catalogo')
+            navigate('/admin/catalogo');
+        } catch (error) {
+            console.error('Error al guardar el servicio:', error);
+            setError(
+                error.response?.data?.error ??
+                    'No se pudo guardar el servicio.',
+            );
+        }
     }
 
-    if (editando && !servicioExistente) {
+    if (cargando) {
+        return <p>Cargando servicio...</p>;
+    }
+
+    if (editando && !servicioExiste) {
         return (
             <>
                 <h1 className="h3 mb-4">Servicio no encontrado</h1>
+
+                {error && (
+                    <div className="alert alert-danger">
+                        {error}
+                    </div>
+                )}
+
                 <button
                     type="button"
                     className="btn btn-secondary"
@@ -81,7 +120,7 @@ function ServicioFormularioAdmin() {
                     Volver al catálogo
                 </button>
             </>
-        )
+        );
     }
 
     return (
@@ -136,10 +175,7 @@ function ServicioFormularioAdmin() {
                     </div>
 
                     <div className="mb-3">
-                        <label
-                            htmlFor="categoria"
-                            className="form-label"
-                        >
+                        <label htmlFor="categoria" className="form-label">
                             Categoría
                         </label>
 
@@ -182,7 +218,7 @@ function ServicioFormularioAdmin() {
                             checked={disponibilidad}
                             onChange={(evento) =>
                                 setDisponibilidad(
-                                    evento.target.checked
+                                    evento.target.checked,
                                 )
                             }
                         />
@@ -212,7 +248,7 @@ function ServicioFormularioAdmin() {
                 </div>
             </form>
         </>
-    )
+    );
 }
 
-export default ServicioFormularioAdmin
+export default ServicioFormularioAdmin;
